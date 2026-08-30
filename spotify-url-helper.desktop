@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Spotify Helper
+Comment=Open Spotify links in the Spotify desktop app
+Exec=@BIN@/spotify-url-helper %u
+Icon=@ICON@
+MimeType=x-scheme-handler/http;x-scheme-handler/https;
+Type=Application
+Categories=Network;WebBrowser;
+NoDisplay=false

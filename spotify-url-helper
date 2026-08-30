@@ -1,0 +1,69 @@
+#!/bin/sh
+# spotify-url-helper - open open.spotify.com links in the Spotify desktop app
+#
+# Usage: spotify-url-helper [--print] <url>
+#   --print   print the resolved spotify: URI instead of launching Spotify
+set -e
+
+print_only=0
+if [ "$1" = "--print" ]; then
+    print_only=1
+    shift
+fi
+
+url="$1"
+if [ -z "$url" ]; then
+    echo "usage: spotify-url-helper [--print] <url>" >&2
+    exit 1
+fi
+
+# Resolve spotify.link / spotify.app.link short links
+case "$url" in
+    https://spotify.link/*|https://spotify.app.link/*)
+        resolved=$(curl -sL "$url" | grep -o 'open\.spotify\.com/[^"'"'"'?&#]*' | head -n 1 || true)
+        if [ -n "$resolved" ]; then
+            url="https://$resolved"
+        fi
+        ;;
+esac
+
+# Convert open.spotify.com/type/id to spotify:type:id
+case "$url" in
+    https://open.spotify.com/*) ;;
+    *)
+        echo "Could not parse Spotify URL: $url" >&2
+        exit 1
+        ;;
+esac
+
+path=${url#https://open.spotify.com/}
+
+# Strip locale prefix, e.g. open.spotify.com/intl-fr/track/...
+case "$path" in
+    intl-*/*) path=${path#*/} ;;
+esac
+
+type=${path%%/*}
+rest=${path#*/}
+id=${rest%%[/?#]*}
+
+if ! printf '%s' "$type" | grep -Eq '^[a-z]+$' || ! printf '%s' "$id" | grep -Eq '^[A-Za-z0-9]+$'; then
+    echo "Could not parse Spotify URL: $url" >&2
+    exit 1
+fi
+
+uri="spotify:$type:$id"
+
+if [ "$print_only" -eq 1 ]; then
+    printf '%s\n' "$uri"
+    exit 0
+fi
+
+if command -v spotify >/dev/null 2>&1; then
+    exec spotify --uri="$uri"
+elif command -v flatpak >/dev/null 2>&1 && flatpak info com.spotify.Client >/dev/null 2>&1; then
+    exec flatpak run com.spotify.Client --uri="$uri"
+else
+    echo "Spotify not found (need 'spotify' on PATH or Flatpak com.spotify.Client)" >&2
+    exit 1
+fi
